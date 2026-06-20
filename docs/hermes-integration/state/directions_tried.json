@@ -2,7 +2,14 @@
   {
     "iteration": 1,
     "direction": "phase-0-baseline-and-phase-1-provider-client",
-    "status": "in_progress",
-    "started_at": "2026-06-19T20:20:00-04:00"
+    "status": "committed",
+    "started_at": "2026-06-19T20:20:00-04:00",
+    "commit": "05deb593"
+  },
+  {
+    "iteration": 2,
+    "direction": "phase-1-basic-chat-path",
+    "status": "validated_pending_commit",
+    "started_at": "2026-06-20T00:56:00Z"
   }
 ]

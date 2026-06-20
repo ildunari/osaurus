@@ -92,7 +92,8 @@ public actor RemoteProviderService: ToolCapableService {
         provider: RemoteProvider,
         models: [String],
         resolvedHeaders: [String: String],
-        cachedOAuthTokens: RemoteProviderOAuthTokens? = nil
+        cachedOAuthTokens: RemoteProviderOAuthTokens? = nil,
+        urlSession: URLSession? = nil
     ) {
         self.provider = provider
         self.cachedHeaders = resolvedHeaders
@@ -116,7 +117,7 @@ public actor RemoteProviderService: ToolCapableService {
             config.timeoutIntervalForRequest = max(provider.timeout, 300)
             config.timeoutIntervalForResource = max(provider.timeout * 2, 600)
         }
-        self.session = GlobalProxySettings.makeSession(base: config)
+        self.session = urlSession ?? GlobalProxySettings.makeSession(base: config)
     }
 
     /// Minimum timeout for image generation models (5 minutes).
