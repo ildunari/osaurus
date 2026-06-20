@@ -39,30 +39,34 @@ struct DocumentParserShimTests {
 
     // MARK: - Routing
 
-    @Test func parseAll_routesThroughRegistry_whenAdapterClaims() throws {
-        registerFixture(content: "routed-through-registry")
-        defer { cleanUp() }
+    @Test func parseAll_routesThroughRegistry_whenAdapterClaims() async throws {
+        try await DocumentParserTestLock.shared.run {
+            registerFixture(content: "routed-through-registry")
+            defer { cleanUp() }
 
-        let url = try writeFile(content: "ignored", ext: Self.fixtureExtension)
-        defer { try? FileManager.default.removeItem(at: url) }
+            let url = try writeFile(content: "ignored", ext: Self.fixtureExtension)
+            defer { try? FileManager.default.removeItem(at: url) }
 
-        let attachments = try DocumentParser.parseAll(url: url)
-        #expect(attachments.count == 1)
-        #expect(attachments.first?.documentContent == "routed-through-registry")
+            let attachments = try DocumentParser.parseAll(url: url)
+            #expect(attachments.count == 1)
+            #expect(attachments.first?.documentContent == "routed-through-registry")
+        }
     }
 
-    @Test func parseAll_fallsThroughOnEmptyContent() throws {
-        // Fixture adapter with empty payload → adapter throws .emptyContent →
-        // shim should try the legacy switch, which for an unknown extension
-        // surfaces `ParseError.unsupportedFormat`.
-        registerFixture(content: "")
-        defer { cleanUp() }
+    @Test func parseAll_fallsThroughOnEmptyContent() async throws {
+        try await DocumentParserTestLock.shared.run {
+            // Fixture adapter with empty payload → adapter throws .emptyContent →
+            // shim should try the legacy switch, which for an unknown extension
+            // surfaces `ParseError.unsupportedFormat`.
+            registerFixture(content: "")
+            defer { cleanUp() }
 
-        let url = try writeFile(content: "ignored", ext: Self.fixtureExtension)
-        defer { try? FileManager.default.removeItem(at: url) }
+            let url = try writeFile(content: "ignored", ext: Self.fixtureExtension)
+            defer { try? FileManager.default.removeItem(at: url) }
 
-        #expect(throws: DocumentParser.ParseError.self) {
-            _ = try DocumentParser.parseAll(url: url)
+            #expect(throws: DocumentParser.ParseError.self) {
+                _ = try DocumentParser.parseAll(url: url)
+            }
         }
     }
 
@@ -124,11 +128,14 @@ struct DocumentParserShimTests {
         #expect(ids.contains("xlsx"))
     }
 
-    @Test func canParse_acceptsRegisteredStructuredOfficeFormats() {
-        DocumentAdaptersBootstrap.registerBuiltIns()
+    @Test func canParse_acceptsRegisteredStructuredOfficeFormats() async {
+        await DocumentParserTestLock.shared.run {
+            DocumentAdaptersBootstrap.registerBuiltIns()
 
-        for ext in ["xlsx", "pptx", "potx"] {
-            #expect(DocumentParser.canParse(url: URL(fileURLWithPath: "/tmp/fixture.\(ext)")))
+            for ext in ["xlsx", "pptx", "potx"] {
+                let url = URL(fileURLWithPath: "/tmp/sample.\(ext)")
+                #expect(DocumentParser.canParse(url: url), "Expected canParse(.\(ext)) after bootstrap")
+            }
         }
     }
 
