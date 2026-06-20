@@ -9,7 +9,14 @@
   {
     "iteration": 2,
     "direction": "phase-1-basic-chat-path",
+    "status": "committed",
+    "started_at": "2026-06-20T00:56:00Z",
+    "commit": "9f69f250"
+  },
+  {
+    "iteration": 3,
+    "direction": "phase-2-hermes-runs-sse-client",
     "status": "validated_pending_commit",
-    "started_at": "2026-06-20T00:56:00Z"
+    "started_at": "2026-06-20T01:04:00Z"
   }
 ]
