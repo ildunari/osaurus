@@ -383,6 +383,21 @@ public actor RemoteProviderService: ToolCapableService {
             parameters: parameters
         )
 
+        // Hermes agent runtime streams through /v1/runs so Hermes can own its
+        // tool loop, approvals, and run lifecycle server-side.
+        if provider.providerType == .hermes {
+            let inner = try await HermesRunAPIClient(
+                provider: provider,
+                headers: cachedHeaders,
+                session: session
+            ).streamRunText(
+                messages: scrubbedMessages,
+                parameters: parameters,
+                requestedModel: modelName
+            )
+            return PrivacyFilterPipeline.wrapInboundStream(inner, map: redactionMap)
+        }
+
         // Gemini image models don't support streamGenerateContent; fall back to generateContent.
         if provider.providerType == .gemini && Self.isImageCapableModel(modelName) {
             let inner = try await geminiImageGenerateContent(
@@ -417,14 +432,20 @@ public actor RemoteProviderService: ToolCapableService {
         toolChoice: ToolChoiceOption?,
         requestedModel: String?
     ) async throws -> String {
-        // Native Osaurus agents run tools server-side and only expose a streaming endpoint.
-        // Route through generateOneShot, which consumes the SSE stream for .osaurus.
-        if provider.providerType == .osaurus {
-            return try await generateOneShot(
+        // Native Osaurus and Hermes agents run tools server-side. Consume their
+        // streaming runtime endpoints and return the assembled text.
+        if provider.providerType == .osaurus || provider.providerType == .hermes {
+            let stream = try await streamDeltas(
                 messages: messages,
                 parameters: parameters,
-                requestedModel: requestedModel
+                requestedModel: requestedModel,
+                stopSequences: stopSequences
             )
+            var result = ""
+            for try await chunk in stream {
+                result += chunk
+            }
+            return result
         }
 
         guard let modelName = extractModelName(requestedModel) else {
@@ -496,10 +517,10 @@ public actor RemoteProviderService: ToolCapableService {
         toolChoice: ToolChoiceOption?,
         requestedModel: String?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        // Native Osaurus agents run tools server-side — the /agents/{id}/run endpoint handles
-        // the full inference+tool loop and streams back only text deltas. No tool invocations
+        // Native Osaurus and Hermes agents run tools server-side — their runtime endpoints handle
+        // the full inference+tool loop and stream back text deltas. No local tool invocations
         // are propagated to the client.
-        if provider.providerType == .osaurus {
+        if provider.providerType == .osaurus || provider.providerType == .hermes {
             return try await streamDeltas(
                 messages: messages,
                 parameters: parameters,

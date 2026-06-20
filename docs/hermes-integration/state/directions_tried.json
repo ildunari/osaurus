@@ -16,7 +16,14 @@
   {
     "iteration": 3,
     "direction": "phase-2-hermes-runs-sse-client",
+    "status": "committed",
+    "started_at": "2026-06-20T01:04:00Z",
+    "commit": "869a654a"
+  },
+  {
+    "iteration": 4,
+    "direction": "phase-2-hermes-runs-runtime-routing",
     "status": "validated_pending_commit",
-    "started_at": "2026-06-20T01:04:00Z"
+    "started_at": "2026-06-20T01:20:00Z"
   }
 ]
