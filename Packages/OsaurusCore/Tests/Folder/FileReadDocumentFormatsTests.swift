@@ -29,24 +29,26 @@ struct FileReadDocumentFormatsTests {
     // MARK: - PPTX (the headline new format)
 
     @Test func fileReadExtractsPPTXSlideText() async throws {
-        // PPTX resolves through `DocumentFormatRegistry.shared` (via
-        // DocumentParser), so make sure the built-in adapters are present.
-        DocumentAdaptersBootstrap.registerBuiltIns()
+        try await DocumentParserTestLock.shared.run {
+            // PPTX resolves through `DocumentFormatRegistry.shared` (via
+            // DocumentParser), so make sure the built-in adapters are present.
+            DocumentAdaptersBootstrap.registerBuiltIns()
 
-        let root = tmpRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let deck = root.appendingPathComponent("deck.pptx")
-        try PPTXFixture.write(slideText: "Quarterly Strategy Review", to: deck)
+            let root = tmpRoot()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let deck = root.appendingPathComponent("deck.pptx")
+            try PPTXFixture.write(slideText: "Quarterly Strategy Review", to: deck)
 
-        let tool = FileReadTool(rootPath: root)
-        let result = try await tool.execute(argumentsJSON: #"{"path":"deck.pptx"}"#)
+            let tool = FileReadTool(rootPath: root)
+            let result = try await tool.execute(argumentsJSON: #"{"path":"deck.pptx"}"#)
 
-        #expect(ToolEnvelope.isSuccess(result))
-        let text = EnvelopeAssertions.successText(result) ?? ""
-        #expect(
-            text.contains("Quarterly Strategy Review"),
-            "PPTX slide text was not extracted: \(text)"
-        )
+            #expect(ToolEnvelope.isSuccess(result))
+            let text = EnvelopeAssertions.successText(result) ?? ""
+            #expect(
+                text.contains("Quarterly Strategy Review"),
+                "PPTX slide text was not extracted: \(text)"
+            )
+        }
     }
 
     @Test func fileReadExtractsPDFTextLayerPages() async throws {

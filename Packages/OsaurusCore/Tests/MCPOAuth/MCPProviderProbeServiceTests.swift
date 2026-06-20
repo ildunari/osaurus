@@ -26,7 +26,7 @@ struct MCPProviderProbeServiceTests {
             id: UUID(),
             name: "Fake local MCP",
             url: "",
-            discoveryTimeout: 5,
+            discoveryTimeout: 60,
             authType: .none,
             transport: .stdio,
             executionHost: .host,

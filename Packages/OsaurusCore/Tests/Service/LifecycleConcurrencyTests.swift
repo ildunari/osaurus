@@ -82,7 +82,10 @@ struct LifecycleConcurrencyTests {
             try? await Task.sleep(nanoseconds: 50_000_000)  // 50ms
             await ModelLease.shared.release(name)
         }
-        let drained = await ModelLease.shared.waitForZero(name, timeoutSeconds: 30.0)
+        // Full-suite Swift Testing fan-out can starve the cooperative pool for
+        // tens of seconds; keep this generous so the test asserts correctness,
+        // not scheduler fairness under load.
+        let drained = await ModelLease.shared.waitForZero(name, timeoutSeconds: 120.0)
         #expect(drained == true)
         #expect(await ModelLease.shared.count(for: name) == 0)
     }

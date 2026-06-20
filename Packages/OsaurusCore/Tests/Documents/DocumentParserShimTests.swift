@@ -77,34 +77,36 @@ struct DocumentParserShimTests {
         #expect(attachments.first?.documentContent == "legacy path still works")
     }
 
-    @Test func parseAll_timesOutSlowRegistryAdapter() throws {
-        DocumentFormatRegistry.shared.register(
-            adapter: SlowFixtureAdapter(
-                formatId: Self.fixtureFormatId,
-                extensions: [Self.fixtureExtension],
-                sleepNanoseconds: 2_000_000_000
+    @Test func parseAll_timesOutSlowRegistryAdapter() async throws {
+        try await DocumentParserTestLock.shared.run {
+            DocumentFormatRegistry.shared.register(
+                adapter: SlowFixtureAdapter(
+                    formatId: Self.fixtureFormatId,
+                    extensions: [Self.fixtureExtension],
+                    sleepNanoseconds: 2_000_000_000
+                )
             )
-        )
-        defer { cleanUp() }
+            defer { cleanUp() }
 
-        let url = try writeFile(content: "ignored", ext: Self.fixtureExtension)
-        defer { try? FileManager.default.removeItem(at: url) }
+            let url = try writeFile(content: "ignored", ext: Self.fixtureExtension)
+            defer { try? FileManager.default.removeItem(at: url) }
 
-        let start = Date()
-        do {
-            try DocumentParser.withRegistryAdapterTimeoutForTesting(0.05) {
-                _ = try DocumentParser.parseAll(url: url)
+            let start = Date()
+            do {
+                try DocumentParser.withRegistryAdapterTimeoutForTesting(0.05) {
+                    _ = try DocumentParser.parseAll(url: url)
+                }
+                Issue.record("Expected slow adapter to time out")
+            } catch let error as DocumentParser.ParseError {
+                guard case .readFailed(let reason) = error else {
+                    Issue.record("Expected readFailed timeout, got \(error)")
+                    return
+                }
+                #expect(reason.contains("timed out"))
             }
-            Issue.record("Expected slow adapter to time out")
-        } catch let error as DocumentParser.ParseError {
-            guard case .readFailed(let reason) = error else {
-                Issue.record("Expected readFailed timeout, got \(error)")
-                return
-            }
-            #expect(reason.contains("timed out"))
+
+            #expect(Date().timeIntervalSince(start) < 1.0)
         }
-
-        #expect(Date().timeIntervalSince(start) < 1.0)
     }
 
     // MARK: - Bootstrap
