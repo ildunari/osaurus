@@ -26,6 +26,7 @@ enum KeychainQueryHelpers {
         return env["XCTestConfigurationFilePath"] != nil
             || env["XCTestBundlePath"] != nil
             || ProcessInfo.processInfo.processName == "xctest"
+            || ProcessInfo.processInfo.processName == "swiftpm-testing-helper"
             || Bundle.main.bundlePath.hasSuffix(".xctest")
     }
 
