@@ -796,6 +796,12 @@ public final class RemoteProviderManager: ObservableObject {
             ?? entry.models.first
     }
 
+    /// Provider type for a configured provider. Used by UI caches that need
+    /// provider-specific presentation without exposing mutable configuration.
+    func providerType(for providerId: UUID) -> RemoteProviderType? {
+        configuration.provider(id: providerId)?.providerType
+    }
+
     /// Metadata for an Osaurus Router model by its unprefixed id (the id as it
     /// appears in `discoveredModels`, e.g. "venice/model-b"). Returns nil for
     /// non-router models or before the router has connected.

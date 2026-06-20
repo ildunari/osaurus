@@ -30,7 +30,14 @@
   {
     "iteration": 5,
     "direction": "phase-2-hermes-run-lifecycle-mapping",
+    "status": "committed",
+    "started_at": "2026-06-20T01:26:00Z",
+    "commit": "27fc1bad"
+  },
+  {
+    "iteration": 6,
+    "direction": "phase-3-hermes-model-picker-exposure",
     "status": "validated_pending_commit",
-    "started_at": "2026-06-20T01:26:00Z"
+    "started_at": "2026-06-20T01:49:00Z"
   }
 ]

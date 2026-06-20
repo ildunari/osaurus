@@ -159,6 +159,21 @@ extension ModelPickerItem {
         )
     }
 
+    /// Create a Hermes profile/runtime picker item. Hermes model ids represent
+    /// Hermes profiles, and tools/memory belong to the selected Hermes host/profile.
+    static func fromHermesProfile(
+        modelId: String,
+        providerName: String,
+        providerId: UUID
+    ) -> ModelPickerItem {
+        ModelPickerItem(
+            id: modelId,
+            displayName: displayName(fromModelId: modelId),
+            source: .remote(providerName: providerName, providerId: providerId),
+            description: "Hermes profile runtime · tools, memory, and skills run on the Hermes host"
+        )
+    }
+
     /// Create an Osaurus Router model picker item enriched with the router's
     /// per-model metadata (underlying provider, pricing, context, capabilities).
     /// The metadata is rendered in the picker row's existing second line via

@@ -1,1 +1,1 @@
-{"iteration":5,"status":"phase_2_run_lifecycle_mapping_validated_pending_commit","new_findings":1,"total_findings":8,"stale_count":0,"last_seen":"2026-06-20T01:29:40Z","last_direction":"phase-2-hermes-run-lifecycle-mapping"}
+{"iteration":6,"status":"phase_3_model_picker_profile_exposure_validated_pending_commit","new_findings":1,"total_findings":9,"stale_count":0,"last_seen":"2026-06-20T01:59:06Z","last_direction":"phase-3-hermes-model-picker-exposure"}

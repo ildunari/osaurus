@@ -139,6 +139,21 @@ struct ModelPickerTabTests {
         #expect(Set(rowIds).count == 2)
     }
 
+    @Test func hermesProfileItem_describesExternalHermesRuntimeOwnership() {
+        let providerId = UUID()
+        let item = ModelPickerItem.fromHermesProfile(
+            modelId: "hermes/coding",
+            providerName: "Hermes",
+            providerId: providerId
+        )
+
+        #expect(item.id == "hermes/coding")
+        #expect(item.displayName == "coding")
+        #expect(item.source.displayName == "Hermes")
+        #expect(item.description?.contains("Hermes profile runtime") == true)
+        #expect(item.description?.contains("Hermes host") == true)
+    }
+
     // MARK: - Edge cases
 
     @Test func emptyOptions_yieldNoTabs() {

@@ -151,6 +151,7 @@ final class ModelPickerItemCache: ObservableObject {
         let remoteModels = manager.cachedAvailableModels()
         for providerInfo in remoteModels {
             let isOsaurusRouter = providerInfo.providerId == RemoteProviderManager.osaurusRouterProviderId
+            let providerType = manager.providerType(for: providerInfo.providerId)
             for modelId in providerInfo.models {
                 // Osaurus Router models carry pricing/provider/context metadata;
                 // enrich the picker row when we have it, otherwise fall back to a
@@ -164,6 +165,14 @@ final class ModelPickerItemCache: ObservableObject {
                             providerName: providerInfo.providerName,
                             providerId: providerInfo.providerId,
                             metadata: metadata
+                        )
+                    )
+                } else if providerType == .hermes {
+                    options.append(
+                        .fromHermesProfile(
+                            modelId: modelId,
+                            providerName: providerInfo.providerName,
+                            providerId: providerInfo.providerId
                         )
                     )
                 } else {
