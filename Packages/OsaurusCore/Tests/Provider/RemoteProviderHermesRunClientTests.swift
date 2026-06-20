@@ -105,6 +105,49 @@ struct RemoteProviderHermesRunClientTests {
         #expect(chunks == ["hel", "lo"])
     }
 
+    @Test func streamRunText_mapsReasoningAndToolProgressToSentinels() async throws {
+        let client = makeClient { request in
+            switch request.url?.path {
+            case "/v1/runs":
+                return (202, Data(#"{"run_id":"run_progress","status":"started"}"#.utf8), ["Content-Type": "application/json"])
+            case "/v1/runs/run_progress/events":
+                let body = "data: {\"event\":\"reasoning.available\",\"run_id\":\"run_progress\",\"text\":\"thinking\"}\n\n"
+                    + "data: {\"event\":\"tool.started\",\"run_id\":\"run_progress\",\"tool\":\"terminal\",\"preview\":\"date\"}\n\n"
+                    + "data: {\"event\":\"tool.completed\",\"run_id\":\"run_progress\",\"tool\":\"terminal\",\"error\":false}\n\n"
+                    + "data: {\"event\":\"tool.started\",\"run_id\":\"run_progress\",\"tool\":\"terminal\",\"preview\":\"pwd\"}\n\n"
+                    + "data: {\"event\":\"tool.completed\",\"run_id\":\"run_progress\",\"tool\":\"terminal\",\"error\":true}\n\n"
+                    + "data: {\"event\":\"run.completed\",\"run_id\":\"run_progress\",\"output\":\"done\"}\n\n"
+                return (200, Data(body.utf8), ["Content-Type": "text/event-stream"])
+            default:
+                Issue.record("unexpected path: \(request.url?.path ?? "nil")")
+                return (404, Data(#"{"error":{"message":"not found"}}"#.utf8), ["Content-Type": "application/json"])
+            }
+        }
+
+        let stream = try await client.streamRunText(
+            messages: [ChatMessage(role: "user", content: "progress")],
+            parameters: GenerationParameters(temperature: 0, maxTokens: 32, sessionId: "session-progress"),
+            requestedModel: "hermes/coding"
+        )
+        var chunks: [String] = []
+        for try await chunk in stream {
+            chunks.append(chunk)
+        }
+
+        #expect(StreamingReasoningHint.decode(chunks[0]) == "thinking")
+        #expect(StreamingToolHint.decode(chunks[1]) == "terminal")
+        let firstDone = try #require(StreamingToolHint.decodeDone(chunks[2]))
+        #expect(firstDone.name == "terminal")
+        #expect(firstDone.callId == "run_progress-terminal-1")
+        #expect(firstDone.result == "Completed")
+        #expect(StreamingToolHint.decode(chunks[3]) == "terminal")
+        let secondDone = try #require(StreamingToolHint.decodeDone(chunks[4]))
+        #expect(secondDone.name == "terminal")
+        #expect(secondDone.callId == "run_progress-terminal-2")
+        #expect(secondDone.result == "Error")
+        #expect(chunks[5] == "done")
+    }
+
     @Test func approvalAndStopPostExpectedRunControlRequests() async throws {
         let seen = HermesRunSeenPaths()
         let client = makeClient { request in

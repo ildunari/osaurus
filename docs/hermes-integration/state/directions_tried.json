@@ -23,7 +23,14 @@
   {
     "iteration": 4,
     "direction": "phase-2-hermes-runs-runtime-routing",
+    "status": "committed",
+    "started_at": "2026-06-20T01:20:00Z",
+    "commit": "f09d7ad6"
+  },
+  {
+    "iteration": 5,
+    "direction": "phase-2-hermes-run-lifecycle-mapping",
     "status": "validated_pending_commit",
-    "started_at": "2026-06-20T01:20:00Z"
+    "started_at": "2026-06-20T01:26:00Z"
   }
 ]

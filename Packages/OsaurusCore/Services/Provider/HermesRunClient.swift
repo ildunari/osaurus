@@ -234,12 +234,32 @@ struct HermesRunAPIClient: Sendable {
             let task = Task {
                 var sawDelta = false
                 do {
+                    var toolCompletionSequence = 0
                     for try await event in events {
                         switch event.event {
                         case "message.delta":
                             if let delta = event.delta, !delta.isEmpty {
                                 sawDelta = true
                                 continuation.yield(delta)
+                            }
+                        case "reasoning.available":
+                            if let text = event.text, !text.isEmpty {
+                                continuation.yield(StreamingReasoningHint.encode(text))
+                            }
+                        case "tool.started":
+                            if let tool = event.tool, !tool.isEmpty {
+                                continuation.yield(StreamingToolHint.encode(tool))
+                            }
+                        case "tool.completed":
+                            if let tool = event.tool, !tool.isEmpty {
+                                toolCompletionSequence += 1
+                                let status = event.error?.isTruthy == true ? "Error" : "Completed"
+                                continuation.yield(StreamingToolHint.encodeDone(
+                                    callId: "\(event.run_id ?? "hermes")-\(tool)-\(toolCompletionSequence)",
+                                    name: tool,
+                                    arguments: "",
+                                    result: status
+                                ))
                             }
                         case "run.completed":
                             if !sawDelta, let output = event.output, !output.isEmpty {
@@ -323,6 +343,17 @@ struct HermesRunAPIClient: Sendable {
 }
 
 private extension JSONValue {
+    var isTruthy: Bool {
+        switch self {
+        case .bool(let value): return value
+        case .string(let value):
+            let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return !normalized.isEmpty && !["false", "no", "0"].contains(normalized)
+        case .number(let value): return value != 0
+        case .array, .object, .null: return false
+        }
+    }
+
     var userFacingString: String {
         switch self {
         case .string(let value): return value

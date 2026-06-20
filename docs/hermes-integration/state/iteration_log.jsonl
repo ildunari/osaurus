@@ -9,3 +9,5 @@
 {"iteration":3,"timestamp":"2026-06-20T01:19:49Z","event":"runs_client_validated","details":"git diff --check plus combined Hermes/provider focused suite passed: 82 tests in 7 suites."}
 {"iteration":3,"timestamp":"2026-06-20T01:20:00Z","event":"commit","details":"Committed run client/SSE slice as 869a654a Add Hermes runs SSE client."}
 {"iteration":4,"timestamp":"2026-06-20T01:25:34Z","event":"runs_runtime_routing_validated","details":"RemoteProviderService now routes Hermes streamDeltas, streamWithTools, and respondWithTools through /v1/runs while keeping generateOneShot on /chat/completions; focused suite passed 84 tests in 7 suites."}
+{"iteration":4,"timestamp":"2026-06-20T01:26:00Z","event":"commit","details":"Committed runtime routing slice as f09d7ad6 Route Hermes streaming through runs runtime."}
+{"iteration":5,"timestamp":"2026-06-20T01:29:40Z","event":"run_lifecycle_mapping_validated","details":"Mapped Hermes reasoning/tool progress to existing stream sentinels and filtered sentinels from one-shot tool aggregation; focused suite passed 85 tests in 7 suites."}

@@ -443,6 +443,7 @@ public actor RemoteProviderService: ToolCapableService {
             )
             var result = ""
             for try await chunk in stream {
+                if StreamingToolHint.isSentinel(chunk) { continue }
                 result += chunk
             }
             return result
