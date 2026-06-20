@@ -254,6 +254,115 @@ struct RemoteProviderModelDiscoveryTests {
         #expect(models == ["Flux-2-Klein-4B", "Lemonade Medium", "Whisper-Large-v3-Turbo"])
     }
 
+    @Test func hermesDiscovery_fetchesHealthCapabilitiesAndModels() async throws {
+        let provider = makeProvider(
+            providerProtocol: .http,
+            port: 8642,
+            providerType: .hermes
+        )
+        var seenPaths: [String] = []
+
+        let discovery = try await RemoteProviderService.fetchHermesDiscovery(
+            from: provider,
+            headers: ["Authorization": "Bearer hermes-test-token"],
+            transport: { request in
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer hermes-test-token")
+                let path = try #require(request.url?.path)
+                seenPaths.append(path)
+                switch path {
+                case "/health":
+                    return try response(path: path, body: #"{"status":"ok","platform":"hermes-agent"}"#)
+                case "/v1/capabilities":
+                    return try response(
+                        path: path,
+                        body:
+                            #"{"object":"hermes.api_server.capabilities","platform":"hermes-agent","model":"coding","features":{"run_events_sse":true,"session_key_header":"X-Hermes-Session-Key"},"endpoints":{"models":{"method":"GET","path":"/v1/models"}}}"#
+                    )
+                case "/v1/models":
+                    return try response(
+                        path: path,
+                        body:
+                            #"{"object":"list","data":[{"id":"coding","object":"model","owned_by":"hermes"},{"id":"browser-agent","object":"model","owned_by":"hermes"}]}"#
+                    )
+                default:
+                    Issue.record("unexpected Hermes discovery path: \(path)")
+                    return try response(path: path, status: 404, body: #"{"error":{"message":"not found"}}"#)
+                }
+            }
+        )
+
+        #expect(seenPaths == ["/health", "/v1/capabilities", "/v1/models"])
+        #expect(discovery.models == ["coding", "browser-agent"])
+        #expect(discovery.capabilities?.platform == "hermes-agent")
+        #expect(discovery.capabilities?.features?["run_events_sse"] == .bool(true))
+        #expect(discovery.capabilities?.endpoints?["models"]?.path == "/v1/models")
+    }
+
+    @Test func hermesDiscovery_usesCapabilityModelWhenModelsEndpointIsUnavailable() async throws {
+        let provider = makeProvider(
+            providerProtocol: .http,
+            port: 8642,
+            providerType: .hermes
+        )
+
+        let discovery = try await RemoteProviderService.fetchHermesDiscovery(
+            from: provider,
+            headers: [:],
+            transport: { request in
+                #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+                let path = try #require(request.url?.path)
+                switch path {
+                case "/health":
+                    return try response(path: path, body: #"{"status":"ok"}"#)
+                case "/v1/capabilities":
+                    return try response(
+                        path: path,
+                        body: #"{"platform":"hermes-agent","model":"gpt"}"#
+                    )
+                case "/v1/models":
+                    return try response(path: path, status: 404, body: #"{"error":{"message":"missing"}}"#)
+                default:
+                    return try response(path: path, status: 404, body: #"{"error":{"message":"not found"}}"#)
+                }
+            }
+        )
+
+        #expect(discovery.models == ["gpt"])
+    }
+
+    @Test func hermesDiscovery_fallsBackToV1HealthWhenRootHealthFails() async throws {
+        let provider = makeProvider(
+            providerProtocol: .http,
+            port: 8642,
+            providerType: .hermes
+        )
+        var seenPaths: [String] = []
+
+        let discovery = try await RemoteProviderService.fetchHermesDiscovery(
+            from: provider,
+            headers: [:],
+            transport: { request in
+                let path = try #require(request.url?.path)
+                seenPaths.append(path)
+                switch path {
+                case "/health":
+                    return try response(path: path, status: 503, body: #"{"error":{"message":"root health disabled"}}"#)
+                case "/v1/health":
+                    return try response(path: path, body: #"{"status":"ok"}"#)
+                case "/v1/capabilities":
+                    return try response(path: path, body: #"{"platform":"hermes-agent","model":"coding"}"#)
+                case "/v1/models":
+                    return try response(path: path, body: #"{"object":"list","data":[{"id":"coding"}]}"#)
+                default:
+                    return try response(path: path, status: 404, body: #"{"error":{"message":"not found"}}"#)
+                }
+            }
+        )
+
+        #expect(seenPaths == ["/health", "/v1/health", "/v1/capabilities", "/v1/models"])
+        #expect(discovery.models == ["coding"])
+    }
+
     private func makeProvider(
         providerProtocol: RemoteProviderProtocol = .https,
         port: Int? = nil,
@@ -271,5 +380,16 @@ struct RemoteProviderModelDiscoveryTests {
             providerType: providerType,
             manualModelIds: manualModelIds
         )
+    }
+
+    private func response(path: String, status: Int = 200, body: String) throws -> (Data, URLResponse) {
+        let url = try #require(URL(string: "http://127.0.0.1:8642\(path)"))
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: status,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        return (Data(body.utf8), response)
     }
 }

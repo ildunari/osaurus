@@ -87,9 +87,10 @@ struct ProviderCredentialPromptSheet: View {
     /// other `.none` providers can be saved (and tested) without one — the
     /// sheet must let the user proceed with an empty `apiKey` field there,
     /// otherwise the catalog hint "Leave blank if your local Ollama
-    /// doesn't require one" is unreachable.
+    /// doesn't require one" is unreachable. Hermes also allows an empty
+    /// token because local API servers may run without `API_SERVER_KEY`.
     private var requiresApiKey: Bool {
-        request.instructions.storageAuthType != .none
+        request.preset != .hermes && request.instructions.storageAuthType != .none
     }
 
     /// True once we've either tested successfully or completed OAuth —

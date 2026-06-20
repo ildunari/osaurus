@@ -321,6 +321,10 @@ public final class RemoteProviderManager: ObservableObject {
                     )
                     discoveredModels = discovery.models
                     osaurusRouterModelCatalog = discovery.catalog
+                } else if provider.providerType == .hermes {
+                    discoveredModels = try await RemoteProviderService.fetchHermesDiscovery(
+                        from: provider
+                    ).models
                 } else {
                     discoveredModels = try await RemoteProviderService.fetchModels(from: provider)
                 }
@@ -648,6 +652,10 @@ public final class RemoteProviderManager: ObservableObject {
                 // Refresh metadata even when the id set is unchanged: pricing or
                 // capabilities may have moved without a new/removed model.
                 osaurusRouterModelCatalog = discovery.catalog
+            } else if provider.providerType == .hermes {
+                discovered = try await RemoteProviderService.fetchHermesDiscovery(
+                    from: provider
+                ).models
             } else {
                 discovered = try await RemoteProviderService.fetchModels(from: provider)
             }
@@ -870,11 +878,15 @@ public final class RemoteProviderManager: ObservableObject {
                 if testHeaders["api-key"] == nil {
                     testHeaders["api-key"] = apiKey
                 }
-            case .openaiLegacy, .openResponses, .openAICodex, .osaurus, .osaurusRouter:
+            case .openaiLegacy, .openResponses, .openAICodex, .hermes, .osaurus, .osaurusRouter:
                 if testHeaders["Authorization"] == nil {
                     testHeaders["Authorization"] = "Bearer \(apiKey)"
                 }
             }
+        }
+
+        if providerType == .hermes {
+            return try await testHermesConnection(tempProvider: tempProvider, testHeaders: testHeaders)
         }
 
         // Anthropic uses /models endpoint (same as OpenAI-compatible providers)
@@ -1010,6 +1022,33 @@ public final class RemoteProviderManager: ObservableObject {
             return models
         } catch {
             print("[Osaurus] Test Connection (Anthropic): Error: \(error)")
+            throw RemoteProviderError.connectionFailed(error.localizedDescription)
+        }
+    }
+
+    /// Test Hermes API Server discovery without persisting the provider or touching live Hermes state in tests.
+    private func testHermesConnection(
+        tempProvider: RemoteProvider,
+        testHeaders: [String: String]
+    ) async throws -> [String] {
+        print("[Osaurus] Test Connection (Hermes): Discovering \(tempProvider.displayEndpoint)")
+
+        let override = testConnectionTransportOverride
+        do {
+            let discovery = try await RemoteProviderService.fetchHermesDiscovery(
+                from: tempProvider,
+                headers: testHeaders,
+                transport: { request in
+                    if let override {
+                        return try await override(request)
+                    }
+                    return try await GlobalProxySettings.sharedSession().data(for: request)
+                }
+            )
+            print("[Osaurus] Test Connection (Hermes): Success - found \(discovery.models.count) models")
+            return discovery.models
+        } catch {
+            print("[Osaurus] Test Connection (Hermes): Error: \(error)")
             throw RemoteProviderError.connectionFailed(error.localizedDescription)
         }
     }

@@ -83,6 +83,31 @@ struct ProviderPresetCredentialSheetTests {
     }
 
     @Test
+    func hermesPreset_usesApiKeyAndHostField() {
+        let request = ProviderCredentialRequest(
+            preset: .hermes,
+            providerName: "Hermes",
+            mode: .addNew
+        )
+        #expect(request.preset == .hermes)
+        #expect(request.providerType == .hermes)
+        #expect(request.instructions.storageAuthType == .apiKey)
+        let hostField = request.instructions.extraFields.first(where: { $0.key == "host" })
+        #expect(hostField != nil)
+        #expect(hostField?.isRequired == true)
+        #expect(ProviderPreset.hermes.configuration.host == "localhost")
+    }
+
+    @Test
+    func hermesCatalogEntry_usesApiKeyStorageAuth() {
+        let entry = ProviderCredentialInstructionsCatalog.entry(for: .hermes)
+        #expect(entry.storageAuthType == .apiKey)
+        #expect(entry.authMethod == .apiKey)
+        #expect(entry.providerType == .hermes)
+        #expect(entry.keyFormatHint?.contains("API_SERVER_KEY") == true)
+    }
+
+    @Test
     func customPreset_requiresHostExtraField() {
         let request = ProviderCredentialRequest(
             preset: .custom,

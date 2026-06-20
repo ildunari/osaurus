@@ -31,7 +31,13 @@ struct RemoteProviderHeaderRedactorTests {
     }
 
     @Test func redactsLikelySecretHeaderNames() {
-        for header in ["X-Session-Token", "provider-password", "vendor-secret", "subscription-key"] {
+        for header in [
+            "X-Session-Token",
+            "provider-password",
+            "vendor-secret",
+            "subscription-key",
+            "X-Hermes-Session-Key",
+        ] {
             #expect(
                 RemoteProviderHeaderRedactor.valueForLogging(headerName: header, value: "private")
                     == RemoteProviderHeaderRedactor.redactedValue

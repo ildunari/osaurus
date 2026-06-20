@@ -173,6 +173,25 @@ public enum ProviderCredentialInstructionsCatalog {
                 storageAuthType: .apiKey,
                 presetId: preset.rawValue
             )
+        case .hermes:
+            return ProviderCredentialInstructions(
+                providerType: providerType,
+                displayName: L("Hermes"),
+                authMethod: .apiKey,
+                getKeyURL: nil,
+                keyFormatHint: L("Paste API_SERVER_KEY only if your Hermes API Server requires one."),
+                extraFields: [
+                    ProviderCredentialField(
+                        key: "host",
+                        label: L("API Server Host"),
+                        placeholder: L("localhost or host.example.com"),
+                        helpText: L("Use the Hermes API Server host. The preset defaults to localhost with port 8642 and base path /v1."),
+                        isRequired: true
+                    )
+                ],
+                storageAuthType: .apiKey,
+                presetId: preset.rawValue
+            )
         case .openrouter:
             return ProviderCredentialInstructions(
                 providerType: providerType,

@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "iteration": 1,
+    "direction": "phase-0-baseline-and-phase-1-provider-client",
+    "status": "in_progress",
+    "started_at": "2026-06-19T20:20:00-04:00"
+  }
+]

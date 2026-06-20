@@ -107,6 +107,7 @@ public enum RemoteProviderType: String, Codable, Sendable, CaseIterable {
     case openResponses = "openResponses"  // Open Responses API — used for official OpenAI and any compatible provider
     case openAICodex = "openAICodex"  // ChatGPT/Codex OAuth backend
     case gemini = "gemini"  // Google Gemini API
+    case hermes = "hermes"  // Hermes API Server external agent runtime
     case osaurus = "osaurus"  // Native Osaurus agent — full server-side execution via /agents/{id}/run
     case osaurusRouter = "osaurusRouter"  // Hosted Osaurus Router — identity-signed billed inference
 
@@ -118,6 +119,7 @@ public enum RemoteProviderType: String, Codable, Sendable, CaseIterable {
         case .openResponses: return L("Open Responses")
         case .openAICodex: return L("OpenAI Codex")
         case .gemini: return L("Google Gemini")
+        case .hermes: return L("Hermes")
         case .osaurus: return L("Osaurus Agent")
         case .osaurusRouter: return L("Osaurus")
         }
@@ -130,6 +132,7 @@ public enum RemoteProviderType: String, Codable, Sendable, CaseIterable {
         case .openResponses: return "/responses"
         case .openAICodex: return "/codex/responses"
         case .gemini: return "/models"  // Actual URL is built dynamically: /models/{model}:generateContent
+        case .hermes: return "/chat/completions"
         case .osaurus: return "/run"  // Unused — full URL built by RemoteProviderService.buildURLRequest
         case .osaurusRouter: return "/v1/chat/completions"
         }
@@ -356,7 +359,7 @@ public struct RemoteProvider: Codable, Identifiable, Sendable, Equatable {
                 if headers["api-key"] == nil {
                     headers["api-key"] = apiKey
                 }
-            case .openaiLegacy, .openResponses, .openAICodex, .osaurus, .osaurusRouter:
+            case .openaiLegacy, .openResponses, .openAICodex, .hermes, .osaurus, .osaurusRouter:
                 if headers["Authorization"] == nil {
                     headers["Authorization"] = "Bearer \(apiKey)"
                 }

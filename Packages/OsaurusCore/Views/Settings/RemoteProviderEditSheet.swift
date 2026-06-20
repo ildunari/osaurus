@@ -200,6 +200,9 @@ private struct AddProviderFlow: View {
         if preset == .azureOpenAI {
             return !knownHost.trimmingCharacters(in: .whitespaces).isEmpty && !apiKey.isEmpty && apiKey.count > 5
         }
+        if preset == .hermes {
+            return !knownHost.trimmingCharacters(in: .whitespaces).isEmpty
+        }
         // A browser sign-in is connectable as soon as the provider is picked —
         // the OAuth flow itself collects the credential.
         if selectedAuthMethod.isOAuth {

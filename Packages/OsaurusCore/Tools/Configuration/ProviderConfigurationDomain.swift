@@ -100,6 +100,7 @@ internal enum ProviderToolShared {
         "anthropic": .preset(.anthropic),
         "openai": .preset(.openai),
         "azure_openai": .preset(.azureOpenAI),
+        "hermes": .preset(.hermes),
         "google": .preset(.google),
         "gemini": .preset(.google),
         "xai": .preset(.xai),
@@ -118,7 +119,7 @@ internal enum ProviderToolShared {
     /// than alphabetical so the most common vendors appear first.
     static let canonicalIds: [String] = [
         "anthropic", "openai", "codex_oauth", "azure_openai", "google",
-        "xai", "deepseek", "venice", "openrouter", "ollama",
+        "hermes", "xai", "deepseek", "venice", "openrouter", "ollama",
         "custom", "osaurus_agent",
     ]
 

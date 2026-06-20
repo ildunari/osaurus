@@ -16,6 +16,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
     case atlasCloud
     case openai
     case google
+    case hermes
     case xai
     case deepseek
     case minimax
@@ -34,6 +35,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .atlasCloud: return "AtlasCloud"
         case .openai: return "OpenAI"
         case .google: return "Google"
+        case .hermes: return "Hermes"
         case .xai: return "xAI"
         case .deepseek: return "DeepSeek"
         case .minimax: return "MiniMax"
@@ -52,6 +54,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .atlasCloud: return "DeepSeek, Qwen, GLM, Kimi, MiniMax"
         case .openai: return L("ChatGPT/Codex or Platform API")
         case .google: return L("Gemini models")
+        case .hermes: return L("External agent runtime")
         case .xai: return L("Grok models")
         case .deepseek: return "deepseek-v4-pro / v4-flash"
         case .minimax: return L("MiniMax M-series models")
@@ -70,6 +73,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .atlasCloud: return "square.stack.3d.up.fill"
         case .openai: return "sparkles"
         case .google: return "globe"
+        case .hermes: return "point.3.connected.trianglepath.dotted"
         case .xai: return "bolt.fill"
         case .deepseek: return "cpu"
         case .minimax: return "m.square.fill"
@@ -88,6 +92,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .atlasCloud: return [Color(red: 0.03, green: 0.23, blue: 0.21), Color(red: 0.07, green: 0.39, blue: 0.34)]
         case .openai: return [Color(red: 0.0, green: 0.65, blue: 0.52), Color(red: 0.0, green: 0.5, blue: 0.4)]
         case .google: return [Color(red: 0.26, green: 0.52, blue: 0.96), Color(red: 0.18, green: 0.38, blue: 0.85)]
+        case .hermes: return [Color(red: 0.22, green: 0.50, blue: 0.48), Color(red: 0.48, green: 0.42, blue: 0.72)]
         case .xai: return [Color(red: 0.1, green: 0.1, blue: 0.1), Color(red: 0.2, green: 0.2, blue: 0.2)]
         case .deepseek: return [Color(red: 0.18, green: 0.36, blue: 0.95), Color(red: 0.34, green: 0.52, blue: 0.98)]
         case .minimax: return [Color(red: 0.93, green: 0.27, blue: 0.23), Color(red: 0.83, green: 0.15, blue: 0.18)]
@@ -106,6 +111,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .atlasCloud: return "https://www.atlascloud.ai/console/api-keys"
         case .openai: return "https://platform.openai.com/api-keys"
         case .google: return "https://aistudio.google.com/apikey"
+        case .hermes: return ""
         case .xai: return "https://console.x.ai/"
         case .deepseek: return "https://platform.deepseek.com/api_keys"
         case .minimax: return "https://platform.minimax.io/user-center/basic-information/interface-key"
@@ -132,6 +138,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .azureOpenAI: return "https://learn.microsoft.com/azure/ai-foundry/openai/"
         case .atlasCloud: return "https://www.atlascloud.ai/docs/en/models/get-start"
         case .deepseek: return "https://api-docs.deepseek.com/"
+        case .hermes: return nil
         case .minimax: return "https://platform.minimax.io/docs/api-reference/api-overview"
         case .venice: return "https://docs.venice.ai"
         case .ollama: return "https://github.com/ollama/ollama"
@@ -199,6 +206,13 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
                 L("Run `ollama serve` (or launch the app)"),
                 L("Pull a model — e.g. `ollama pull llama3.2`"),
                 L("Click Connect — no API key required"),
+            ]
+        case .hermes:
+            return [
+                L("Start the Hermes API Server"),
+                L("Use the API Server host; the preset defaults to localhost:8642/v1"),
+                L("Paste the API_SERVER_KEY token only if your server requires one"),
+                L("Click Connect"),
             ]
         default:
             return [
@@ -331,6 +345,16 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
                 authType: .apiKey,
                 providerType: .gemini
             )
+        case .hermes:
+            return ProviderPresetConfiguration(
+                name: "Hermes",
+                host: "localhost",
+                providerProtocol: .http,
+                port: 8642,
+                basePath: "/v1",
+                authType: .apiKey,
+                providerType: .hermes
+            )
         case .xai:
             return ProviderPresetConfiguration(
                 name: "xAI",
@@ -424,6 +448,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .anthropic: return .anthropic
         case .openResponses: return .openai
         case .gemini: return .google
+        case .hermes: return .hermes
         case .azureOpenAI: return .azureOpenAI
         case .openAICodex: return .openai
         case .openaiLegacy, .osaurus, .osaurusRouter: return nil
@@ -453,6 +478,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         switch provider.providerType {
         case .anthropic: return .anthropic
         case .gemini: return .google
+        case .hermes: return .hermes
         case .openResponses, .openAICodex: return .openai
         case .openaiLegacy, .azureOpenAI, .osaurus, .osaurusRouter: return nil
         }

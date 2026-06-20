@@ -1269,7 +1269,7 @@ public actor RemoteProviderService: ToolCapableService {
                     state: &state,
                     yield: yield
                 )
-            case .openaiLegacy, .azureOpenAI, .osaurus:
+            case .openaiLegacy, .azureOpenAI, .hermes, .osaurus:
                 return try OpenAICompatibleStreamParser.handleEvent(
                     jsonData: jsonData,
                     options: openAICompatibleParserOptions(for: providerType),
@@ -2483,7 +2483,7 @@ public actor RemoteProviderService: ToolCapableService {
         case .gemini:
             let geminiRequest = request.toGeminiRequest()
             bodyData = try encoder.encode(geminiRequest)
-        case .openaiLegacy, .azureOpenAI, .osaurus, .osaurusRouter:
+        case .openaiLegacy, .azureOpenAI, .hermes, .osaurus, .osaurusRouter:
             // OpenAI-compat wire. RemoteReasoningPolicy decides how prior-turn
             // reasoning is re-sent: strip (default), keep `reasoning_content`
             // (DeepSeek), or fold it back into `<think>` content (MiniMax).
@@ -2849,7 +2849,7 @@ public actor RemoteProviderService: ToolCapableService {
 
             return (textContent.isEmpty ? nil : textContent, toolCalls.isEmpty ? nil : toolCalls)
 
-        case .openaiLegacy, .azureOpenAI, .osaurusRouter:
+        case .openaiLegacy, .azureOpenAI, .hermes, .osaurusRouter:
             return try Self.parseOpenAICompatibleChatCompletion(data)
 
         case .openResponses, .openAICodex:
@@ -3932,6 +3932,28 @@ extension RemoteProviderService {
 // MARK: - Static Factory for Creating Services
 
 extension RemoteProviderService {
+    typealias ProviderHTTPTransport = (URLRequest) async throws -> (Data, URLResponse)
+
+    struct HermesProviderDiscovery: Sendable, Equatable {
+        let models: [String]
+        let capabilities: HermesCapabilitiesResponse?
+    }
+
+    struct HermesCapabilitiesResponse: Decodable, Sendable, Equatable {
+        let object: String?
+        let platform: String?
+        let model: String?
+        let auth: [String: JSONValue]?
+        let runtime: [String: JSONValue]?
+        let features: [String: JSONValue]?
+        let endpoints: [String: HermesEndpoint]?
+    }
+
+    struct HermesEndpoint: Decodable, Sendable, Equatable {
+        let method: String?
+        let path: String?
+    }
+
     /// Fetch models from a remote provider and create a service instance
     public static func fetchModels(from provider: RemoteProvider) async throws -> [String] {
         if provider.providerType == .openAICodex {
@@ -3967,6 +3989,10 @@ extension RemoteProviderService {
         // Gemini uses a different models response format
         if provider.providerType == .gemini {
             return try await fetchGeminiModels(from: provider)
+        }
+
+        if provider.providerType == .hermes {
+            return try await fetchHermesDiscovery(from: provider).models
         }
 
         // Native Osaurus agent — fetch all models from the server's /models endpoint
@@ -4081,9 +4107,154 @@ extension RemoteProviderService {
         switch providerType {
         case .openaiLegacy, .openResponses, .azureOpenAI:
             return true
-        case .anthropic, .openAICodex, .gemini, .osaurus, .osaurusRouter:
+        case .anthropic, .openAICodex, .gemini, .hermes, .osaurus, .osaurusRouter:
             return false
         }
+    }
+
+    @MainActor
+    static func fetchHermesDiscovery(from provider: RemoteProvider) async throws -> HermesProviderDiscovery {
+        try await fetchHermesDiscovery(
+            from: provider,
+            headers: await provider.resolvedHeadersOffMainActor(),
+            transport: { request in
+                try await GlobalProxySettings.sharedSession().data(for: request)
+            }
+        )
+    }
+
+    @MainActor
+    static func fetchHermesDiscovery(
+        from provider: RemoteProvider,
+        headers: [String: String],
+        transport: ProviderHTTPTransport
+    ) async throws -> HermesProviderDiscovery {
+        try await validateHermesHealth(provider: provider, headers: headers, transport: transport)
+
+        let capabilities = try await fetchHermesCapabilities(
+            provider: provider,
+            headers: headers,
+            transport: transport
+        )
+
+        do {
+            let models = try await fetchHermesModels(
+                provider: provider,
+                headers: headers,
+                transport: transport
+            )
+            return HermesProviderDiscovery(models: models, capabilities: capabilities)
+        } catch {
+            if let fallback = capabilities?.model?.trimmingCharacters(in: .whitespacesAndNewlines),
+                !fallback.isEmpty
+            {
+                return HermesProviderDiscovery(models: [fallback], capabilities: capabilities)
+            }
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func validateHermesHealth(
+        provider: RemoteProvider,
+        headers: [String: String],
+        transport: ProviderHTTPTransport
+    ) async throws {
+        var lastError: Error?
+        for url in hermesHealthURLs(for: provider) {
+            let request = modelDiscoveryRequest(url: url, headers: headers, timeout: provider.timeout)
+            do {
+                let (data, response) = try await transport(request)
+                guard let httpResponse = response as? HTTPURLResponse else {
+                    throw RemoteProviderServiceError.invalidResponse
+                }
+                if httpResponse.statusCode < 400 {
+                    return
+                }
+                lastError = RemoteProviderServiceError.requestFailed(
+                    "Hermes health check failed: \(extractErrorMessage(from: data, statusCode: httpResponse.statusCode))"
+                )
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError ?? RemoteProviderServiceError.invalidURL
+    }
+
+    @MainActor
+    private static func fetchHermesCapabilities(
+        provider: RemoteProvider,
+        headers: [String: String],
+        transport: ProviderHTTPTransport
+    ) async throws -> HermesCapabilitiesResponse? {
+        guard let url = provider.url(for: "/capabilities") else {
+            throw RemoteProviderServiceError.invalidURL
+        }
+        let request = modelDiscoveryRequest(url: url, headers: headers, timeout: provider.timeout)
+        let (data, response) = try await transport(request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw RemoteProviderServiceError.invalidResponse
+        }
+        if httpResponse.statusCode >= 400 {
+            throw RemoteProviderServiceError.requestFailed(
+                "Hermes capabilities check failed: \(extractErrorMessage(from: data, statusCode: httpResponse.statusCode))"
+            )
+        }
+        return try JSONDecoder().decode(HermesCapabilitiesResponse.self, from: data)
+    }
+
+    @MainActor
+    private static func fetchHermesModels(
+        provider: RemoteProvider,
+        headers: [String: String],
+        transport: ProviderHTTPTransport
+    ) async throws -> [String] {
+        guard let url = provider.url(for: "/models") else {
+            throw RemoteProviderServiceError.invalidURL
+        }
+        let request = modelDiscoveryRequest(url: url, headers: headers, timeout: provider.timeout)
+        let (data, response) = try await transport(request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw RemoteProviderServiceError.invalidResponse
+        }
+        do {
+            return try decodeOpenAICompatibleModelsResponse(
+                data: data,
+                statusCode: httpResponse.statusCode,
+                provider: provider
+            )
+        } catch {
+            if httpResponse.statusCode >= 400 {
+                throw RemoteProviderServiceError.requestFailed(
+                    "Hermes model discovery failed: \(extractErrorMessage(from: data, statusCode: httpResponse.statusCode))"
+                )
+            }
+            throw error
+        }
+    }
+
+    private static func hermesHealthURLs(for provider: RemoteProvider) -> [URL] {
+        var urls: [URL] = []
+
+        if let baseURL = provider.baseURL,
+            var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        {
+            let path = components.path
+            if path == "/v1" || path.hasSuffix("/v1") {
+                let prefix = String(path.dropLast(3))
+                components.path = prefix.isEmpty ? "/health" : prefix + "/health"
+                if let url = components.url {
+                    urls.append(url)
+                }
+            }
+        }
+
+        if let v1Health = provider.url(for: "/health") {
+            urls.append(v1Health)
+        }
+
+        var seen = Set<String>()
+        return urls.filter { seen.insert($0.absoluteString).inserted }
     }
 
     private static func fetchOsaurusRouterModels(from provider: RemoteProvider) async throws -> [String] {

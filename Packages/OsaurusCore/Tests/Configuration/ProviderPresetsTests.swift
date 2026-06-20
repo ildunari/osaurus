@@ -111,6 +111,57 @@ struct ProviderPresetsTests {
         )
     }
 
+    @Test func hermesPreset_configurationMatchesLocalAPIServerDefault() throws {
+        let config = ProviderPreset.hermes.configuration
+
+        #expect(config.name == "Hermes")
+        #expect(config.host == "localhost")
+        #expect(config.providerProtocol == .http)
+        #expect(config.port == 8642)
+        #expect(config.basePath == "/v1")
+        #expect(config.authType == .apiKey)
+        #expect(config.providerType == .hermes)
+    }
+
+    @Test func hermesPreset_isListedAsKnownPreset() throws {
+        #expect(ProviderPreset.knownPresets.contains(.hermes))
+    }
+
+    @Test func matching_providerWithHermesType_resolvesToHermesPreset() throws {
+        let provider = RemoteProvider(
+            name: "Work Hermes",
+            host: "hermes.internal.example",
+            basePath: "/v1",
+            authType: .apiKey,
+            providerType: .hermes
+        )
+
+        #expect(ProviderPreset.matching(provider: provider) == .hermes)
+    }
+
+    @Test func hermesProviderConfiguration_roundTripsThroughCodable() throws {
+        let provider = RemoteProvider(
+            id: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!,
+            name: "Hermes Coding",
+            host: "localhost",
+            providerProtocol: .http,
+            port: 8642,
+            basePath: "/v1",
+            customHeaders: ["X-Hermes-Session-Key": "coding"],
+            authType: .apiKey,
+            providerType: .hermes,
+            manualModelIds: ["coding"]
+        )
+        let encoded = try JSONEncoder().encode(RemoteProviderConfiguration(providers: [provider]))
+        let decoded = try JSONDecoder().decode(RemoteProviderConfiguration.self, from: encoded)
+        let roundTripped = try #require(decoded.providers.first)
+
+        #expect(roundTripped.providerType == .hermes)
+        #expect(roundTripped.authType == .apiKey)
+        #expect(roundTripped.customHeaders["X-Hermes-Session-Key"] == "coding")
+        #expect(roundTripped.url(for: "/models")?.absoluteString == "http://localhost:8642/v1/models")
+    }
+
     @Test func minimaxPreset_configurationMatchesOfficialAPI() throws {
         let config = ProviderPreset.minimax.configuration
 

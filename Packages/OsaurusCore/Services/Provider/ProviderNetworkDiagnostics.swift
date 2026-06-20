@@ -349,6 +349,14 @@ public enum ProviderNetworkDiagnostics {
                 severity: .info,
                 detail: L("Filters the Gemini catalog to models that support generateContent.")
             )
+        case .hermes:
+            return ProviderDiagnosticRow(
+                id: "models",
+                title: L("Model discovery"),
+                value: L("Hermes API Server"),
+                severity: .info,
+                detail: L("Checks health, /v1/capabilities, and /v1/models before connecting.")
+            )
         case .osaurus:
             return ProviderDiagnosticRow(
                 id: "models",
