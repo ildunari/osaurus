@@ -384,8 +384,9 @@ struct ModelManagerTests {
             ExternalModelLocator.invalidateInMemory()
             ExternalModelLocator.rescan()
             ModelManager.localModelsScanWaitLimitOverrideForTests = 0.02
+            let releaseScan = DispatchSemaphore(value: 0)
             ModelManager.scanLocalModelsOverrideForTests = { _ in
-                Thread.sleep(forTimeInterval: 0.12)
+                releaseScan.wait()
                 return [
                     MLXModel(
                         id: "gemma-4-E2B-it-qat-MXFP4",
@@ -407,6 +408,7 @@ struct ModelManagerTests {
 
             let first = ModelManager.discoverLocalModels()
             #expect(first.isEmpty)
+            releaseScan.signal()
 
             var second: [MLXModel] = []
             for _ in 0 ..< 100 {
