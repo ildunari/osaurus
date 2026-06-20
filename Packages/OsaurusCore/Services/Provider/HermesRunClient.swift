@@ -36,6 +36,88 @@ struct HermesRunStopResponse: Decodable, Sendable, Equatable {
     let status: String
 }
 
+struct HermesCapabilitiesResponse: Decodable, Sendable, Equatable {
+    struct Auth: Decodable, Sendable, Equatable {
+        let type: String?
+        let required: Bool?
+    }
+
+    struct Runtime: Decodable, Sendable, Equatable {
+        let mode: String?
+        let tool_execution: String?
+        let split_runtime: Bool?
+        let description: String?
+    }
+
+    struct Endpoint: Decodable, Sendable, Equatable {
+        let method: String?
+        let path: String?
+    }
+
+    let object: String?
+    let platform: String?
+    let model: String?
+    let auth: Auth?
+    let runtime: Runtime?
+    let features: [String: JSONValue]?
+    let endpoints: [String: Endpoint]?
+}
+
+struct HermesSkillSummary: Decodable, Sendable, Equatable {
+    let name: String?
+    let description: String?
+    let category: String?
+}
+
+struct HermesSkillsResponse: Decodable, Sendable, Equatable {
+    private enum CodingKeys: String, CodingKey { case object, data }
+
+    let object: String?
+    let data: [HermesSkillSummary]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        object = try container.decodeIfPresent(String.self, forKey: .object)
+        data = try container.decodeIfPresent([HermesSkillSummary].self, forKey: .data) ?? []
+    }
+}
+
+struct HermesToolsetSummary: Decodable, Sendable, Equatable {
+    private enum CodingKeys: String, CodingKey { case name, label, description, enabled, configured, tools }
+
+    let name: String?
+    let label: String?
+    let description: String?
+    let enabled: Bool
+    let configured: Bool
+    let tools: [String]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        label = try container.decodeIfPresent(String.self, forKey: .label)
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        configured = try container.decodeIfPresent(Bool.self, forKey: .configured) ?? false
+        tools = try container.decodeIfPresent([String].self, forKey: .tools) ?? []
+    }
+}
+
+struct HermesToolsetsResponse: Decodable, Sendable, Equatable {
+    private enum CodingKeys: String, CodingKey { case object, platform, data }
+
+    let object: String?
+    let platform: String?
+    let data: [HermesToolsetSummary]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        object = try container.decodeIfPresent(String.self, forKey: .object)
+        platform = try container.decodeIfPresent(String.self, forKey: .platform)
+        data = try container.decodeIfPresent([HermesToolsetSummary].self, forKey: .data) ?? []
+    }
+}
+
 struct HermesRunSSEParser: Sendable {
     private var dataLines: [String] = []
 
@@ -108,6 +190,18 @@ struct HermesRunAPIClient: Sendable {
     }
 
     private struct EmptyBody: Encodable {}
+
+    func fetchCapabilities() async throws -> HermesCapabilitiesResponse {
+        try await getJSON(path: "/capabilities", operation: "capabilities")
+    }
+
+    func fetchSkills() async throws -> HermesSkillsResponse {
+        try await getJSON(path: "/skills", operation: "skills")
+    }
+
+    func fetchToolsets() async throws -> HermesToolsetsResponse {
+        try await getJSON(path: "/toolsets", operation: "toolsets")
+    }
 
     func startRun(
         messages: [ChatMessage],
@@ -281,6 +375,20 @@ struct HermesRunAPIClient: Sendable {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    private func getJSON<T: Decodable>(path: String, operation: String) async throws -> T {
+        guard provider.providerType == .hermes else {
+            throw RemoteProviderServiceError.requestFailed("Hermes \(operation) requires a Hermes provider")
+        }
+        guard let url = provider.url(for: path) else {
+            throw RemoteProviderServiceError.invalidURL
+        }
+        var request = baseRequest(url: url, method: "GET")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        try validate(response: response, data: data, operation: operation)
+        return try JSONDecoder().decode(T.self, from: data)
     }
 
     private func baseRequest(url: URL, method: String) -> URLRequest {

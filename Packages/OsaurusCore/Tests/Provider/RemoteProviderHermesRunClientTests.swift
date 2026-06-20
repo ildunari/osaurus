@@ -43,6 +43,65 @@ struct RemoteProviderHermesRunClientTests {
         #expect(events[5].usage?["total_tokens"] == 5)
     }
 
+    @Test func fetchCapabilityInventories_decodesReadOnlySkillsAndToolsets() async throws {
+        let seen = HermesRunSeenPaths()
+        let client = makeClient { request in
+            let path = request.url?.path ?? ""
+            seen.append(path)
+            #expect(request.httpMethod == "GET")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer hermes-token")
+            #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+            switch path {
+            case "/v1/capabilities":
+                return (200, Data(#"{"object":"hermes.api_server.capabilities","platform":"hermes-agent","model":"coding","auth":{"type":"bearer","required":false},"runtime":{"mode":"server_agent","tool_execution":"server","split_runtime":false,"description":"Tools execute on the Hermes host"},"features":{"skills_api":true,"run_events_sse":true,"memory_write_api":false},"endpoints":{"skills":{"method":"GET","path":"/v1/skills"},"toolsets":{"method":"GET","path":"/v1/toolsets"}}}"#.utf8), ["Content-Type": "application/json"])
+            case "/v1/skills":
+                return (200, Data(#"{"object":"list","data":[{"name":"research","description":"Research skill","category":"research-analysis"}]}"#.utf8), ["Content-Type": "application/json"])
+            case "/v1/toolsets":
+                return (200, Data(#"{"object":"list","platform":"api_server","data":[{"name":"browser","label":"Browser","description":"Browser tools","enabled":true,"configured":true,"tools":["browser_navigate","browser_snapshot"]},{"name":"cronjob","label":"Cron","description":"Scheduled jobs","enabled":false,"configured":false,"tools":[]}]}"#.utf8), ["Content-Type": "application/json"])
+            default:
+                Issue.record("unexpected path: \(path)")
+                return (404, Data(#"{"error":{"message":"not found"}}"#.utf8), ["Content-Type": "application/json"])
+            }
+        }
+
+        let capabilities = try await client.fetchCapabilities()
+        let skills = try await client.fetchSkills()
+        let toolsets = try await client.fetchToolsets()
+
+        #expect(capabilities.platform == "hermes-agent")
+        #expect(capabilities.runtime?.tool_execution == "server")
+        #expect(capabilities.features?["skills_api"] == .bool(true))
+        #expect(capabilities.features?["memory_write_api"] == .bool(false))
+        #expect(capabilities.endpoints?["toolsets"]?.path == "/v1/toolsets")
+        #expect(skills.data.first?.name == "research")
+        #expect(skills.data.first?.category == "research-analysis")
+        #expect(toolsets.platform == "api_server")
+        #expect(toolsets.data.first?.name == "browser")
+        #expect(toolsets.data.first?.enabled == true)
+        #expect(toolsets.data.first?.tools == ["browser_navigate", "browser_snapshot"])
+        #expect(seen.snapshot() == ["/v1/capabilities", "/v1/skills", "/v1/toolsets"])
+    }
+
+    @Test func fetchCapabilityInventories_toleratesPartialReadOnlyInventoryPayloads() throws {
+        let skills = try JSONDecoder().decode(
+            HermesSkillsResponse.self,
+            from: Data(#"{"object":"list"}"#.utf8)
+        )
+        let toolsets = try JSONDecoder().decode(
+            HermesToolsetsResponse.self,
+            from: Data(#"{"object":"list","platform":"api_server","data":[{"name":"browser"},{"label":"Broken but harmless"}]}"#.utf8)
+        )
+
+        #expect(skills.data.isEmpty)
+        #expect(toolsets.data.count == 2)
+        #expect(toolsets.data[0].name == "browser")
+        #expect(toolsets.data[0].enabled == false)
+        #expect(toolsets.data[0].configured == false)
+        #expect(toolsets.data[0].tools == [])
+        #expect(toolsets.data[1].name == nil)
+        #expect(toolsets.data[1].label == "Broken but harmless")
+    }
+
     @Test func startRun_postsInputModelSessionAndAuth() async throws {
         let client = makeClient { request in
             #expect(request.httpMethod == "POST")

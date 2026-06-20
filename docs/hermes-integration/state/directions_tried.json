@@ -37,7 +37,14 @@
   {
     "iteration": 6,
     "direction": "phase-3-hermes-model-picker-exposure",
+    "status": "committed",
+    "started_at": "2026-06-20T01:49:00Z",
+    "commit": "99c9f739"
+  },
+  {
+    "iteration": 7,
+    "direction": "phase-4-hermes-read-only-inventory",
     "status": "validated_pending_commit",
-    "started_at": "2026-06-20T01:49:00Z"
+    "started_at": "2026-06-20T02:05:00Z"
   }
 ]
